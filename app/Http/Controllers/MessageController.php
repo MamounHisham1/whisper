@@ -2,77 +2,33 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\MessageSent;
 use App\Http\Requests\StoreMessageRequest;
-use App\Http\Requests\UpdateMessageRequest;
 use App\Models\Message;
-use Illuminate\Support\Facades\Auth;
 
 class MessageController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
-        return view('welcome');
+        $messages = Message::with('user')->latest()->take(50)->get()->reverse();
+        return view('welcome', ['messages' => $messages]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        return view('messages.create');
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(StoreMessageRequest $request)
     {
         $message = Message::create([
-            'content' => $request->content,
-            'user_id' => Auth::id(),
+            'content' => $request->validated()['content'],
+            'user_id' => request()->user()->id,
         ]);
 
         $message->load('user');
 
-        return redirect()->back()->with('success', 'Message sent successfully!');
-    }
+        broadcast(new MessageSent($message))->toOthers();
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(Message $message)
-    {
-        return view('messages.show', ['message' => $message]);
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(Message $message)
-    {
-        return view('messages.edit', ['message' => $message]);
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(UpdateMessageRequest $request, Message $message)
-    {
-        $message->update($request->validated());
-
-        return redirect()->route('messages.show', $message);
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Message $message)
-    {
-        $message->delete();
-
-        return redirect()->route('messages.index');
+        return response()->json([
+            'success' => true,
+            'message' => 'Message sent successfully!',
+            'data' => $message
+        ]);
     }
 }

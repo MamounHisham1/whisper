@@ -25,10 +25,6 @@
 
         <!-- Messages Container -->
         <div class="flex-1 overflow-y-auto px-4 py-4 space-y-4" id="messages-container">
-            @php
-                $messages = \App\Models\Message::with('user')->latest()->take(50)->get()->reverse();
-            @endphp
-
             @forelse($messages as $message)
                 @php
                     $isOwnMessage = auth()->check() && $message->user_id === auth()->id();
@@ -70,10 +66,9 @@
             @endforelse
         </div>
 
-        <!-- Message Input (Bottom) -->
         @auth
             <div class="bg-white border-t border-gray-200 px-4 py-3">
-                <form id="message-form" class="flex items-end space-x-3" action="{{ route('messages.store') }}" method="post">
+                <form id="message-form" class="flex items-end space-x-3">
                     @csrf
                     <div class="flex-1 relative">
                         <textarea
@@ -103,7 +98,6 @@
                 </form>
             </div>
         @else
-            <!-- Guest Message Input -->
             <div class="bg-white border-t border-gray-200 px-4 py-3">
                 <div class="flex items-center justify-between bg-gray-50 rounded-lg px-4 py-3">
                     <div class="flex items-center space-x-3">
@@ -137,63 +131,15 @@
             const messageInput = document.getElementById('message-input');
             const messagesContainer = document.getElementById('messages-container');
 
-            // Auto-resize textarea
             messageInput.addEventListener('input', function() {
                 this.style.height = 'auto';
                 this.style.height = Math.min(this.scrollHeight, 120) + 'px';
             });
 
-            // // Handle form submission
-            // messageForm.addEventListener('submit', function(e) {
-            //     e.preventDefault();
-                
-            //     const content = messageInput.value.trim();
-            //     if (!content) return;
-
-            //     // Disable form during submission
-            //     const submitButton = messageForm.querySelector('button[type="submit"]');
-            //     const originalButtonContent = submitButton.innerHTML;
-            //     submitButton.disabled = true;
-            //     submitButton.innerHTML = '<svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>';
-            //     messageInput.disabled = true;
-
-            //     // Send message
-            //     fetch('{{ route("messages.store") }}', {
-            //         method: 'POST',
-            //         headers: {
-            //             'Content-Type': 'application/json',
-            //             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
-            //         },
-            //         body: JSON.stringify({
-            //             content: content
-            //         })
-            //     })
-            //     .then(response => response.json())
-            //     .then(data => {
-            //         if (data.success) {
-            //             messageInput.value = '';
-            //             messageInput.style.height = 'auto';
-            //             addMessageToChat(data.message);
-            //             scrollToBottom();
-            //         }
-            //     })
-            //     .catch(error => {
-            //         console.error('Error:', error);
-            //         // You can add error handling here
-            //     })
-            //     .finally(() => {
-            //         submitButton.disabled = false;
-            //         submitButton.innerHTML = originalButtonContent;
-            //         messageInput.disabled = false;
-            //         messageInput.focus();
-            //     });
-            // });
-
-            // Handle Enter key (send message) and Shift+Enter (new line)
             messageInput.addEventListener('keydown', function(e) {
                 if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
-                    messageForm.dispatchEvent(new Event('submit'));
+                    sendMessage();
                 }
             });
 
@@ -227,10 +173,33 @@
                 messagesContainer.scrollTop = messagesContainer.scrollHeight;
             }
 
-            // Auto-scroll to bottom on page load
+            function sendMessage() {
+                const formData = new FormData(messageForm);
+                
+                axios.post('/messages', formData)
+                    .then(response => {
+                        messageInput.value = '';
+                        // addMessageToChat(response.data.message);
+                        scrollToBottom();
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                    });
+            }
+
+            messageForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                sendMessage();
+            });
+
             scrollToBottom();
+
+            Echo.channel('chat')
+                .listen('MessageSent', (e) => {
+                    addMessageToChat(e.message);
+                    scrollToBottom();
+                });
             
-            // Focus on input
             messageInput.focus();
         });
     </script>

@@ -18,9 +18,8 @@
             </div>
 
             <div class="bg-white py-8 px-6 shadow-lg rounded-lg border border-gray-100">
-                <form action="{{ route('register') }}" method="post" class="space-y-6">
+                <form action="{{ route('register.store') }}" method="post" class="space-y-6">
                     @csrf
-                    
                     <div>
                         <label for="name" class="block text-sm font-medium text-gray-700 mb-2">
                             Full Name
